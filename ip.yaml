@@ -1,35 +1,38 @@
 name: nand
 version: 0.1.0
-spec: '0.1'
+spec: '0.3'
 kind: ip
 lang: bsv
 identity:
   slug: nand-tapeout-bsv
-  display_name: NAND
-  summary: 'A NAND flash controller: ONFI, with BCH error correction.'
-  category: peripheral
+  display_name: ONFI 8-bit NAND flash controller
+  summary: ONFI 8-bit asynchronous NAND flash controller with timed CLE/ALE/WE/RE waveforms, R/B# edge IRQ, write-protect gating and optional Hsiao SECDED ECC.
+  category: storage
   subcategories:
   - nand
   ip_family: nand
   integration_profile:
   - apb4-slave
-  maturity: planned
+  maturity: simulated
 contract:
   version: 1
   ctrl:
     shape: flat
     aw: 8
     dw: 32
+  irq:
+  - name: irq
+    kind: level
 params:
-  dataWidth:
+  div:
     type: int
-    default: 32
-    range:
-    - 1
-    - 32
-    desc: width of the data and mirror registers
+    default: 2
+    range: [1, 8]
 features:
-  invert:
+  ecc:
+    type: bool
+    default: false
+  wp:
     type: bool
     default: false
 emit:
@@ -39,6 +42,9 @@ emit:
   config_type: NandCfg
   interface: NandIfc
   ctrl: regs
+  pins:
+  - name: flash
+    type: NandPins
 - kind: verilog-flat
   bus: apb4
 deps:

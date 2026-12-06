@@ -1,19 +1,96 @@
 ip: nand
 contract: { aw: 8, dw: 32 }
-base: 0x10000000
+base: 0x0
 size: 0x100
-params: [dataWidth]
+params: []
 
 regs:
   - name: ctrl
     offset: 0x00
-    desc: control
-    fields: [ { name: enable, bits: "0:0", sw: rw, hw: r, reset: 0 } ]
-  - name: data
+    desc: chip select, write protect, interrupt and ECC enable
+    fields:
+      - { name: ce_n,   bits: "0:0", sw: rw, hw: r, reset: 1 }
+      - { name: wp_n,   bits: "1:1", sw: rw, hw: r, reset: 1 }
+      - { name: irq_en, bits: "2:2", sw: rw, hw: r, reset: 0 }
+      - { name: ecc_en, bits: "3:3", sw: rw, hw: r, reset: 0 }
+
+  - name: cmd
     offset: 0x04
-    desc: value written by software
-    fields: [ { name: val, width: dataWidth, sw: rw, hw: r, reset: 0 } ]
-  - name: mirror
+    desc: issue ONFI command byte on CLE cycle
+    fields: [ { name: val, bits: "7:0", sw: w, hw: na, swmod: true, wrdata: true, reset: 0 } ]
+
+  - name: addr
     offset: 0x08
-    desc: data while enabled, zero otherwise
-    fields: [ { name: val, width: dataWidth, sw: r, hw: w, volatile: true } ]
+    desc: issue ONFI address byte on ALE cycle
+    fields: [ { name: val, bits: "7:0", sw: w, hw: na, swmod: true, wrdata: true, reset: 0 } ]
+
+  - name: data_wr
+    offset: 0x0C
+    desc: write 8-bit data byte to NAND DQ bus
+    fields: [ { name: val, bits: "7:0", sw: w, hw: na, swmod: true, wrdata: true, reset: 0 } ]
+
+  - name: data_rd
+    offset: 0x10
+    desc: trigger 8-bit data read cycle on RE#
+    fields: [ { name: val, bits: "0:0", sw: w, hw: na, swmod: true, wrdata: true, reset: 0 } ]
+
+  - name: rdata
+    offset: 0x14
+    desc: last byte sampled on RE# rising edge
+    fields: [ { name: val, bits: "7:0", sw: r, hw: w, volatile: true } ]
+
+  - name: sts
+    offset: 0x18
+    desc: controller status and W1C interrupt flags
+    fields:
+      - { name: busy,    bits: "0:0", sw: r,  hw: w, volatile: true }
+      - { name: rb_n,    bits: "1:1", sw: r,  hw: w, volatile: true }
+      - { name: done,    bits: "2:2", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0 }
+      - { name: rb_rise, bits: "3:3", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0 }
+
+  - name: ecc_wdata
+    offset: 0x1C
+    desc: 32-bit word for Hsiao SECDED encode/decode
+    feature: ecc
+    fields: [ { name: val, width: 32, sw: rw, hw: r, reset: 0 } ]
+
+  - name: ecc_inj
+    offset: 0x20
+    desc: ECC error injection mask (1=SBE, 3=DBE)
+    feature: ecc
+    fields: [ { name: val, bits: "1:0", sw: rw, hw: r, reset: 0 } ]
+
+  - name: ecc_dec
+    offset: 0x24
+    desc: Hsiao SECDED decoded 32-bit word
+    feature: ecc
+    fields: [ { name: val, width: 32, sw: r, hw: w, volatile: true } ]
+
+  - name: ecc_sts
+    offset: 0x28
+    desc: Hsiao ECC SBE/DBE status and encoded parity
+    feature: ecc
+    fields:
+      - { name: sbe, bits: "0:0", sw: r, hw: w, volatile: true }
+      - { name: dbe, bits: "1:1", sw: r, hw: w, volatile: true }
+      - { name: par, bits: "8:2", sw: r, hw: w, volatile: true }
+
+  - name: irq_set
+    offset: 0x2C
+    desc: write 1 to inject software interrupt
+    fields: [ { name: val, bits: "0:0", sw: w, hw: na, swmod: true, wrdata: true, reset: 0 } ]
+
+  - name: arch_id
+    offset: 0xF4
+    desc: architecture identifier
+    fields: [ { name: val, width: 32, sw: r, hw: w, volatile: true } ]
+
+  - name: cap
+    offset: 0xF8
+    desc: hardware capability mask
+    fields: [ { name: val, width: 32, sw: r, hw: w, volatile: true } ]
+
+  - name: version
+    offset: 0xFC
+    desc: IP version
+    fields: [ { name: val, width: 32, sw: r, hw: w, volatile: true } ]
